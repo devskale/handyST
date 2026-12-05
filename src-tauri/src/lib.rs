@@ -456,6 +456,8 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
     if settings.remote_transcription_enabled {
         let mut times_ms: Vec<u64> = Vec::new();
         let mut text = String::new();
+        // Which endpoint produced the text of the last run.
+        let mut path = "stream";
         for _ in 0..runs {
             let t = Instant::now();
             match tm.start_stream() {
@@ -470,16 +472,27 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
                     for chunk in samples.chunks(1_600) {
                         tm.stream_router().feed(chunk);
                     }
-                    match tm.finalize_stream() {
-                        Ok(Some(final_text)) => {
+                    // A stream that never came up (gateway down/timeout) and a
+                    // stream that fails both go to the batch endpoint for the
+                    // whole file. The failure is real: a gateway can accept the
+                    // socket and still never send a final (uniinfer with a
+                    // batch-only model). The live path falls back the same way.
+                    let final_text = match tm.finalize_stream() {
+                        Ok(final_text) => final_text,
+                        Err(e) => {
+                            eprintln!("warn: stream finalize failed, falling back to batch: {e}");
+                            None
+                        }
+                    };
+                    match final_text {
+                        Some(final_text) => {
                             text = tm.post_process(
                                 final_text,
                                 managers::transcription::language_hint(&settings).as_deref(),
                             );
                         }
-                        // Stream never came up (gateway down/timeout) — fall
-                        // back to the batch path for the whole file.
-                        Ok(None) => {
+                        None => {
+                            path = "batch";
                             text = match tm.transcribe(samples.clone()) {
                                 Ok(t) => t,
                                 Err(e) => {
@@ -487,10 +500,6 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
                                     return 1;
                                 }
                             };
-                        }
-                        Err(e) => {
-                            eprintln!("error: stream finalize failed: {}", e);
-                            return 1;
                         }
                     }
                 }
@@ -511,7 +520,7 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
             println!(
                 "{}",
                 serde_json::json!({
-                    "path": "stream",
+                    "path": path,
                     "audio_secs": audio_secs,
                     "transcribe_ms": times_ms,
                     "best_ms": best_ms,
@@ -521,7 +530,7 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
             );
         } else {
             println!(
-                "path=stream audio={:.2}s best={}ms rtf={:.2}x",
+                "path={path} audio={:.2}s best={}ms rtf={:.2}x",
                 audio_secs, best_ms, rtf,
             );
             println!("text: {}", text);

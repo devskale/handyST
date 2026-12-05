@@ -80,6 +80,29 @@ pub fn stream_url(base_url: &str) -> String {
     format!("{ws_base}/v1/audio/transcriptions/stream")
 }
 
+/// The request URL for a session: the stream endpoint plus the model and the
+/// language hint as query parameters. A gateway that hosts more than one ASR
+/// model needs the model (uniinfer closes the socket with 4400 without it); a
+/// single-model gateway such as the DGX ignores it.
+fn stream_request_url(base_url: &str, model: &str, language: Option<&str>) -> String {
+    let mut url = stream_url(base_url);
+    let mut query = Vec::new();
+    if !model.trim().is_empty() {
+        query.push(format!("model={}", encode_query_value(model.trim())));
+    }
+    if let Some(lang) = language.map(str::trim).filter(|lang| !lang.is_empty()) {
+        query.push(format!(
+            "language={}",
+            encode_query_value(&lang.to_ascii_lowercase())
+        ));
+    }
+    if !query.is_empty() {
+        url.push('?');
+        url.push_str(&query.join("&"));
+    }
+    url
+}
+
 /// Convert an f32 mono frame to raw little-endian int16 bytes.
 pub fn f32_to_pcm16(samples: &[f32]) -> Vec<u8> {
     crate::utils::f32_to_pcm16_bytes(samples)
@@ -109,18 +132,10 @@ impl RemoteStream {
         cfg: &RemoteTranscribeConfig,
         on_partial: impl Fn(String) + Send + Sync + 'static,
     ) -> Result<Self, String> {
-        let mut url = stream_url(&cfg.base_url);
-        // Per-stream language hint (auto = endpoint-side detection). The
-        // option is applied before any audio is fed, matching the batch
-        // endpoint's `language` form field.
-        if let Some(lang) = cfg.language.as_deref() {
-            if !lang.is_empty() {
-                url.push_str(&format!(
-                    "?language={}",
-                    encode_query_value(lang.trim().to_ascii_lowercase().as_str())
-                ));
-            }
-        }
+        // The model and the per-stream language hint (auto = endpoint-side
+        // detection) travel as query parameters. Both are applied before any
+        // audio is fed, matching the batch endpoint's form fields.
+        let url = stream_request_url(&cfg.base_url, &cfg.model, cfg.language.as_deref());
         let mut request = url
             .as_str()
             .into_client_request()
@@ -264,5 +279,27 @@ mod tests {
         assert_eq!(encode_query_value("zh-TW"), "zh-TW");
         assert_eq!(encode_query_value("a b"), "a%20b");
         assert_eq!(encode_query_value("x&y=1"), "x%26y%3D1");
+    }
+
+    #[test]
+    fn stream_request_names_the_model_and_the_language() {
+        assert_eq!(
+            stream_request_url(
+                "http://dgxp:3001",
+                "nemotron-3.5-asr-streaming-0.6b",
+                Some("de")
+            ),
+            "ws://dgxp:3001/v1/audio/transcriptions/stream?model=nemotron-3.5-asr-streaming-0.6b&language=de"
+        );
+        // A provider prefix is not an unreserved character.
+        assert_eq!(
+            stream_request_url("https://uniinfer.skale.dev/", "tu@whisper-large", Some("DE")),
+            "wss://uniinfer.skale.dev/v1/audio/transcriptions/stream?model=tu%40whisper-large&language=de"
+        );
+        // No language hint (auto) leaves the model as the only parameter.
+        assert_eq!(
+            stream_request_url("http://dgxp:3001", "m", None),
+            "ws://dgxp:3001/v1/audio/transcriptions/stream?model=m"
+        );
     }
 }

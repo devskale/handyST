@@ -79,7 +79,9 @@ nicht „reparieren“:
    (`engine_supervisor/`, `managers/model*`, `commands/models|transcription`, Model-Selector-UI,
    Modell-Katalog). `managers/transcription.rs` bleibt die Fork-Version (Gateway-Streaming via
    `remote_stream`/`remote_transcribe`); Upstream-Refactors daran (Transcription-Trait,
-   Chunking-Jobs, `create_detector`-Nutzung) werden verworfen.
+   Chunking-Jobs, `create_detector`-Nutzung) werden verworfen. Die Stream-URL trägt
+   `model` und `language` als Query-Parameter (`stream_request_url`): uniinfer
+   beendet die Verbindung ohne `?model=` mit 4400, der DGX ignoriert den Parameter.
 2. **VAD über transcribe-cpp/gguf (Entscheid 2026-11-18, Merge auf v0.10.1).** Bis dahin
    nutzte der Fork `vad-rs` + onnx nur für die VAD — ort komplett im Baum nur dafür. Jetzt
    folgt die VAD Upstream (`silero.rs` = upstream, transcribe.cpp-Backend) und ort ist raus.
