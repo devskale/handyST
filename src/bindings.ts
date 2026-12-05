@@ -671,8 +671,8 @@ async isNoTrayFlagSet() : Promise<boolean> {
 async cancelOperation() : Promise<void> {
     await TAURI_INVOKE("cancel_operation");
 },
-async getUpdateChecksLocked() : Promise<boolean> {
-    return await TAURI_INVOKE("get_update_checks_locked");
+async isUpdateChecksLocked() : Promise<boolean> {
+    return await TAURI_INVOKE("is_update_checks_locked");
 },
 async isPortable() : Promise<boolean> {
     return await TAURI_INVOKE("is_portable");

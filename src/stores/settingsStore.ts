@@ -228,7 +228,7 @@ export const useSettingsStore = create<SettingsStore>()(
     // Load settings from store
     loadUpdateChecksLocked: async () => {
       try {
-        const locked = await commands.getUpdateChecksLocked();
+        const locked = await commands.isUpdateChecksLocked();
         set({ updateChecksLocked: Boolean(locked) });
       } catch {
         set({ updateChecksLocked: false });

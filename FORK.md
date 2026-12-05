@@ -107,6 +107,14 @@ nicht „reparieren“:
    (Export passiert nur bei Debug-Builds): Notice-/Job-Typen, `spoken_languages`,
    `airpods_mode`, `HistoryEntry.source_name/language*`, `isNoTrayFlagSet` sind
    ergänzt. Nach dem ersten Dev-Lauf prüfen, ob die Regeneration sauber ist.
+   Abgleich 2026-12-05 gegen den Debug-Export (126 Commands): nur
+   `isUpdateChecksLocked` wich ab — das Hand-Sync hatte Upstreams Umbenennung
+   (b0266607) verpasst und rief ein Command, das es nicht gibt. Verwaist und noch
+   drin: `LanguageStatus`, `AutoUnavailableReason`, `OrtAcceleratorSetting`,
+   `RetiredModel`, `TranscriptionCompleteEvent`, `TranscriptionOutcome`;
+   `PillPosition` fehlt. Der Export geht relativ zum Arbeitsverzeichnis nach
+   `../src/bindings.ts`: `bun run loop-test` aus `handy/` schreibt ihn damit ins
+   Metarepo-Root statt nach `handy/src/`.
 
 ## Fork-Inventar (lebendig halten)
 
