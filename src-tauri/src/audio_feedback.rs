@@ -128,7 +128,11 @@ fn play_audio_file(
         OutputStreamBuilder::from_default_device()?
     };
 
-    let stream_handle = stream_builder.open_stream()?;
+    // rodio defaults to a fixed 2048-frame buffer, which some Bluetooth
+    // outputs reject (#2524).
+    let stream_handle = stream_builder
+        .with_buffer_size(rodio::cpal::BufferSize::Default)
+        .open_stream()?;
     let mixer = stream_handle.mixer();
 
     let file = File::open(path)?;

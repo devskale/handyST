@@ -662,6 +662,12 @@ async showMainWindowCommand() : Promise<Result<null, string>> {
 async toggleDictation() : Promise<void> {
     await TAURI_INVOKE("toggle_dictation");
 },
+/**
+ * Whether `--no-tray` was passed; the settings page then treats the tray as off.
+ */
+async isNoTrayFlagSet() : Promise<boolean> {
+    return await TAURI_INVOKE("is_no_tray_flag_set");
+},
 async cancelOperation() : Promise<void> {
     await TAURI_INVOKE("cancel_operation");
 },
@@ -774,20 +780,6 @@ async initializeShortcuts() : Promise<Result<null, string>> {
 async completeOnboarding() : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("complete_onboarding") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Clears Handy's macOS grant for `permission` before asking for it. A grant is
- * tied to the app's code signature, so after an update the old entry stays in
- * System Settings without matching the new build: macOS neither honors it nor
- * asks again, and onboarding waits forever (#1618).
- */
-async resetMacosPermission(permission: "accessibility" | "microphone") : Promise<Result<null, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("reset_macos_permission", { permission }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

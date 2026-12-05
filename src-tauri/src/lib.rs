@@ -197,7 +197,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // Choose the appropriate initial icon based on theme
     let initial_icon_path = tray::get_icon_path(initial_theme, tray::TrayIconState::Idle, false);
 
-    let mut tray_builder = TrayIconBuilder::new()
+    let mut tray_builder = TrayIconBuilder::with_id("handy")
         .icon(
             Image::from_path(
                 app_handle
@@ -282,13 +282,12 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     // Initialize tray menu with idle state
     utils::update_tray_menu(app_handle, None);
 
-    // Apply show_tray_icon setting
-    let settings = settings::get_settings(app_handle);
-    if !settings.show_tray_icon {
+    if !tray::tray_enabled_for(app_handle) {
         tray::set_tray_visibility(app_handle, false);
     }
 
     // sttts: persistent idle dictation pill
+    let settings = settings::get_settings(app_handle);
     if settings.overlay_idle_pill {
         overlay::show_idle_pill(app_handle);
     }
@@ -311,7 +310,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
 
     // Apply the autostart preference (SMAppService login item on macOS 13+,
     // tauri-plugin-autostart elsewhere)
-    autostart::apply_autostart(app_handle, settings.autostart_enabled);
+    autostart::apply_autostart(
+        app_handle,
+        settings::get_settings(app_handle).autostart_enabled,
+    );
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
@@ -327,6 +329,13 @@ fn trigger_update_check(app: AppHandle) -> Result<(), String> {
     app.emit("check-for-updates", ())
         .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// Whether `--no-tray` was passed; the settings page then treats the tray as off.
+#[tauri::command]
+#[specta::specta]
+fn is_no_tray_flag_set(app: AppHandle) -> bool {
+    app.state::<CliArgs>().no_tray
 }
 
 #[tauri::command]
@@ -657,6 +666,7 @@ pub fn run(cli_args: CliArgs) {
             trigger_update_check,
             show_main_window_command,
             toggle_dictation,
+            is_no_tray_flag_set,
             commands::cancel_operation,
             commands::is_update_checks_locked,
             commands::is_portable,
@@ -671,7 +681,6 @@ pub fn run(cli_args: CliArgs) {
             commands::check_apple_intelligence_available,
             commands::initialize_enigo,
             commands::initialize_shortcuts,
-            commands::reset_macos_permission,
             commands::complete_onboarding,
             commands::audio::update_microphone_mode,
             commands::audio::get_microphone_mode,
@@ -974,14 +983,31 @@ pub fn run(cli_args: CliArgs) {
             // Show main window only if not starting hidden.
             // CLI --start-hidden flag overrides the setting.
             // But if permission onboarding is required, always show the window.
-            let should_hide = settings.start_hidden || cli_args.start_hidden;
+            //
+            // sttts: unlike upstream (#2614), a hidden start with the tray off
+            // still opens the window. This fork quits on window close, so the
+            // window is where it lives without a tray.
+            let should_hide = tray::starts_hidden(&settings, &cli_args);
             let should_force_show = should_force_show_permissions_window(&app_handle);
 
             // If start_hidden but tray is disabled, we must show the window
             // anyway. Without a tray icon, the dock is the only way back in.
-            let tray_available = settings.show_tray_icon && !cli_args.no_tray;
+            let tray_available = tray::tray_enabled(&settings, &cli_args);
             if should_force_show || !should_hide || !tray_available {
                 show_main_window(&app_handle);
+            }
+
+            // Handy wasn't running, so no single-instance callback handles this
+            // flag; do it here (#2554). Must stay at the end of setup(): recording
+            // starts immediately and needs the managers, tray and overlay.
+            if cli_args.toggle_transcription {
+                signal_handle::send_transcription_input(&app_handle, "transcribe", "CLI");
+            } else if cli_args.toggle_post_process {
+                signal_handle::send_transcription_input(
+                    &app_handle,
+                    "transcribe_with_post_process",
+                    "CLI",
+                );
             }
 
             Ok(())
