@@ -54,10 +54,14 @@ Diese Dinge sind in echten Merges schon verloren gegangen (Commits als Beleg):
 | **`silero-vad-v6.2-F32.gguf`** | `src-tauri/resources/models/` | Merge 2026-11-18 (v0.10.1) — bis dahin verteidigte der Fork das alte `silero_vad_v4.onnx` (vad-rs); seit dem Entscheid unten läuft die VAD über transcribe-cpp und lädt das **gguf**. Ohne es schlägt die VAD-Init fehl |
 | **Quit-Verhalten** | Main-Window-Close-Logik | `d6d3616d` — Upstream versteckt zu Tray; wir beenden die App (Pill muss mit weg) |
 | **Pill-/Overlay-Verhalten** | Overlay-Anker, Transcript-Retention, Layout | `96159813`, `9a08d45b` — Upstream-Refactors der Overlay-Komponenten regelmäßig gegenprüfen |
+| **Tray-Helfer** | `src-tauri/src/tray.rs` (`tray_enabled`, `tray_enabled_for`, `starts_hidden`) | Merge 2026-12-05 (v0.10.2) — die Aufrufe in `lib.rs` und `shortcut/mod.rs` kommen per Auto-Merge mit, der Fork-`tray.rs` ist aber eine eigene, ältere Version. Fehlen die Helfer, bricht der Build. `recreate_tray_icon` und `apply_startup_activation_policy` bleiben draußen (Fork-Entscheid seit dem v0.10.1-Merge) |
+| **Fork-Keys in neuen Locales** | `src/i18n/locales/<neu>/translation.json` | Merge 2026-12-05 — HU/HY/TH kamen ohne die 54 Fork-Keys, `check:translations` rot. Auffüllen: fehlende Blätter in der `en`-Key-Reihenfolge aus `en` übernehmen, eigene Übersetzungen unangetastet lassen |
 
 Faustregel nach jedem Merge: `bun run check:translations` grün **und**
 `ls src-tauri/resources/models/silero-vad-v6.2-F32.gguf` existiert **und**
 `cargo test` (in `src-tauri/`) grün **und** `bun run loop-test` grün.
+Kommt eine neue Upstream-Sprache dazu (neuer Ordner unter `src/i18n/locales/`),
+fehlen dort die Fork-Keys, bis sie aus `en` aufgefüllt sind.
 `bun run loop-test` automatisiert den früheren manuellen Smoke-Test (App starten,
 Diktat togglen, Pill, Fenster-Close → App-Ende): baut bei Bedarf das Debug-Bundle,
 fährt die Checks N-mal in einem isolierten Portable-Datenordner (siehe
@@ -95,12 +99,14 @@ nicht „reparieren“:
    upstream-only. `system_languages.rs` filtert nicht nach Modell-Katalog (remote: alles
    angeboten), Bokmål kollabiert auf `no`.
 5. **Kein Onboarding-Flow, nur Accessibility-Schritt.** Upstreams neues Onboarding
-   (#2303, Engine-Vorschau) braucht lokale Modelle — weg. Dafür nutzt
-   `AccessibilityOnboarding` upstreams `reset_macos_permission` (#1618-Fix).
+   (#2303, Engine-Vorschau) braucht lokale Modelle — weg. `reset_macos_permission`
+   (#1618) hat upstream in v0.10.2 zurückgenommen (b14583ae: `tccutil reset` löschte
+   auf macOS 26 frisch erteilte Grants). Das Binding war im Fork nie verdrahtet und
+   ist seither ganz weg.
 6. **Bindings.ts wird von Hand synchron gehalten** bis zum nächsten `tauri dev`-Lauf
    (Export passiert nur bei Debug-Builds): Notice-/Job-Typen, `spoken_languages`,
-   `airpods_mode`, `HistoryEntry.source_name/language*` sind ergänzt. Nach dem ersten
-   Dev-Lauf prüfen, ob die Regeneration sauber ist.
+   `airpods_mode`, `HistoryEntry.source_name/language*`, `isNoTrayFlagSet` sind
+   ergänzt. Nach dem ersten Dev-Lauf prüfen, ob die Regeneration sauber ist.
 
 ## Fork-Inventar (lebendig halten)
 
