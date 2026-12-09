@@ -34,7 +34,7 @@ git fetch upstream
 git merge --no-commit upstream/main
 #   → Konflikte lösen, dabei Hotspot-Checkliste unten durchgehen
 bun run check:translations        # MUSS grün sein (siehe Vorfall unten)
-bun run check:model-languages
+grep -m1 '^version' src-tauri/Cargo.toml   # Fork-Nummer? Hotspot „Fork-Version“ unten
 bun run build                     # tsc && vite build
 git commit                        # Merge-Message: Upstream-Range + Fork-Besonderheiten notieren
 git push origin sttts
@@ -56,10 +56,11 @@ Diese Dinge sind in echten Merges schon verloren gegangen (Commits als Beleg):
 | **Pill-/Overlay-Verhalten**    | Overlay-Anker, Transcript-Retention, Layout                                   | `96159813`, `9a08d45b` — Upstream-Refactors der Overlay-Komponenten regelmäßig gegenprüfen                                                                                                                                                                                                                             |
 | **Tray-Helfer**                | `src-tauri/src/tray.rs` (`tray_enabled`, `tray_enabled_for`, `starts_hidden`) | Merge 2026-12-05 (v0.10.2) — die Aufrufe in `lib.rs` und `shortcut/mod.rs` kommen per Auto-Merge mit, der Fork-`tray.rs` ist aber eine eigene, ältere Version. Fehlen die Helfer, bricht der Build. `recreate_tray_icon` und `apply_startup_activation_policy` bleiben draußen (Fork-Entscheid seit dem v0.10.1-Merge) |
 | **Fork-Keys in neuen Locales** | `src/i18n/locales/<neu>/translation.json`                                     | Merge 2026-12-05 — HU/HY/TH kamen ohne die 54 Fork-Keys, `check:translations` rot. Auffüllen: fehlende Blätter in der `en`-Key-Reihenfolge aus `en` übernehmen, eigene Übersetzungen unangetastet lassen                                                                                                               |
+| **Fork-Version**               | `Cargo.toml`, `tauri.conf.json`, `package.json`, `Cargo.lock`                 | Jeder Upstream-Merge setzt die Fork-Nummer zurück (0.12.5 → 0.10.1 am 2026-11-18, → 0.10.3 am 2026-12-09). Unter dem GitHub-Release 0.12.3 bot der Updater den September-Build an. Fork: **0.13.0**                                                                                                                    |
 
 Faustregel nach jedem Merge: `bun run check:translations` grün **und**
 `ls src-tauri/resources/models/silero-vad-v6.2-F32.gguf` existiert **und**
-`cargo test` (in `src-tauri/`) grün **und** `bun run loop-test` grün.
+`cargo test` (in `src-tauri/`) grün **und** `bun run loop-test` grün **und** die Fork-Nummer steht in allen vier Versionsdateien (Hotspot „Fork-Version“).
 Kommt eine neue Upstream-Sprache dazu (neuer Ordner unter `src/i18n/locales/`),
 fehlen dort die Fork-Keys, bis sie aus `en` aufgefüllt sind.
 `bun run loop-test` automatisiert den früheren manuellen Smoke-Test (App starten,
@@ -67,8 +68,6 @@ Diktat togglen, Pill, Fenster-Close → App-Ende): baut bei Bedarf das Debug-Bun
 fährt die Checks N-mal in einem isolierten Portable-Datenordner (siehe
 `scripts/loop-test.sh`). Der Screen-Check „Pill ist visuell plausibel“ bleibt
 semi-manuell — der Pill-Selbsttest prüft die Geometrie, nicht das Aussehen.
-`bun run check:model-languages` ist **obsolet** (keine lokale Modell-Katalog-
-Infrastruktur mehr).
 
 ## Architektur-Entscheidungen (Upstream-Baum ≠ Fork-Baum)
 
@@ -82,6 +81,9 @@ nicht „reparieren“:
    Chunking-Jobs, `create_detector`-Nutzung) werden verworfen. Die Stream-URL trägt
    `model` und `language` als Query-Parameter (`stream_request_url`): uniinfer
    beendet die Verbindung ohne `?model=` mit 4400, der DGX ignoriert den Parameter.
+   Seit 2026-12-09 sind auch `@handy-computer/models` und `scripts/sync-catalog.ts` raus. Die
+   Katalog-Dateien (`src-tauri/src/catalog/catalog.json`, `managers/model_capabilities.rs`,
+   `src/lib/models/catalog.ts`) kommen bei Upstream-Merges als modify/delete-Konflikt — gelöscht lassen.
 2. **VAD über transcribe-cpp/gguf (Entscheid 2026-11-18, Merge auf v0.10.1).** Bis dahin
    nutzte der Fork `vad-rs` + onnx nur für die VAD — ort komplett im Baum nur dafür. Jetzt
    folgt die VAD Upstream (`silero.rs` = upstream, transcribe.cpp-Backend) und ort ist raus.
