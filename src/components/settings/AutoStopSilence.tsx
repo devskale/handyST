@@ -28,7 +28,9 @@ export const AutoStopSilence: React.FC<{
       description={t("settings.advanced.autoStopSilence.description")}
       descriptionMode={descriptionMode}
       grouped={grouped}
-      formatValue={(v: number) => (v === 0 ? "off" : `${(v / 1000).toFixed(2)}s`)}
+      formatValue={(v: number) =>
+        v === 0 ? "off" : `${(v / 1000).toFixed(2)}s`
+      }
     />
   );
 };

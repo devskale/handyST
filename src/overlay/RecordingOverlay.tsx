@@ -77,8 +77,9 @@ const RecordingOverlay: React.FC = () => {
   const [overflowing, setOverflowing] = useState(false);
   // Language quick-switcher: favorites + the current selection. Applies to
   // the next utterance (the stream is opened with it as the language hint).
-  const [favLanguages, setFavLanguages] =
-    useState<string[]>(DEFAULT_FAVORITE_LANGUAGES);
+  const [favLanguages, setFavLanguages] = useState<string[]>(
+    DEFAULT_FAVORITE_LANGUAGES,
+  );
   const [curLanguage, setCurLanguage] = useState("auto");
 
   const switchLanguage = (lang: string) => {
@@ -535,7 +536,12 @@ const RecordingOverlay: React.FC = () => {
                 commands.toggleDictation();
               }}
             >
-              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+              <svg
+                viewBox="0 0 16 16"
+                width="13"
+                height="13"
+                aria-hidden="true"
+              >
                 <path
                   d="M8 2a6 6 0 1 1-5.66 4H4.2A4.6 4.6 0 1 0 8 3.4V6L4.5 3 8 0v2z"
                   fill="currentColor"
@@ -589,7 +595,6 @@ const RecordingOverlay: React.FC = () => {
     </div>
   );
 };
-
 
 /**
  * sttts: drag handling for the pill/overlay window. pointerdown hands the
@@ -677,9 +682,7 @@ function usePillDrag() {
               Math.max(pos.x, mon.position.x - inset),
               Math.max(
                 mon.position.x - inset,
-                mon.position.x +
-                  mon.size.width -
-                  (size.width - inset),
+                mon.position.x + mon.size.width - (size.width - inset),
               ),
             );
             clY = Math.min(
@@ -709,9 +712,7 @@ function usePillDrag() {
             /* default to bottom placement */
           }
           const anchorY =
-            placement === "bottom"
-              ? (clY + size.height) / scale
-              : clY / scale;
+            placement === "bottom" ? (clY + size.height) / scale : clY / scale;
           await commands.setOverlayPillPosition(anchorX, anchorY);
           void commands.setOverlayPillDragging(false);
         }

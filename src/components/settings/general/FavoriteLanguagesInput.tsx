@@ -15,7 +15,9 @@ export const FavoriteLanguagesInput: React.FC<{
 }> = ({ descriptionMode = "tooltip", grouped = false }) => {
   const { t } = useTranslation();
   const { getSetting, updateSetting, isUpdating } = useSettings();
-  const favorites = (getSetting("favorite_languages") ?? DEFAULT_FAVORITE_LANGUAGES).join(", ");
+  const favorites = (
+    getSetting("favorite_languages") ?? DEFAULT_FAVORITE_LANGUAGES
+  ).join(", ");
   const [draft, setDraft] = React.useState(favorites);
   React.useEffect(() => setDraft(favorites), [favorites]);
 

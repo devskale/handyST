@@ -97,10 +97,7 @@ export const RemoteTranscriptionSettings: React.FC = () => {
             type="text"
             value={baseUrl}
             onChange={(event) =>
-              updateSetting(
-                "remote_transcription_base_url",
-                event.target.value,
-              )
+              updateSetting("remote_transcription_base_url", event.target.value)
             }
             placeholder="http://localhost:3001"
             variant="compact"
@@ -164,9 +161,7 @@ export const RemoteTranscriptionSettings: React.FC = () => {
                   >
                     {c.ok ? "✔" : "✘"}
                   </span>
-                  {t(
-                    `settings.remoteTranscription.check.components.${c.name}`,
-                  )}
+                  {t(`settings.remoteTranscription.check.components.${c.name}`)}
                 </span>
                 <span className="text-right text-xs text-neutral-500 dark:text-neutral-400 truncate max-w-[55%]">
                   {c.detail}

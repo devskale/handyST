@@ -72,7 +72,7 @@ export const AdvancedSettings: React.FC = () => {
             descriptionMode="tooltip"
             grouped={true}
           />
-            <LazyStreamClose descriptionMode="tooltip" grouped={true} />
+          <LazyStreamClose descriptionMode="tooltip" grouped={true} />
         </SettingsGroup>
       )}
     </div>
