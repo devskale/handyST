@@ -84,7 +84,7 @@ pub fn stream_url(base_url: &str) -> String {
 /// language hint as query parameters. A gateway that hosts more than one ASR
 /// model needs the model (uniinfer closes the socket with 4400 without it); a
 /// single-model gateway such as the DGX ignores it.
-fn stream_request_url(base_url: &str, model: &str, language: Option<&str>) -> String {
+pub(crate) fn stream_request_url(base_url: &str, model: &str, language: Option<&str>) -> String {
     let mut url = stream_url(base_url);
     let mut query = Vec::new();
     if !model.trim().is_empty() {

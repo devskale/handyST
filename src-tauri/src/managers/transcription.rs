@@ -226,10 +226,16 @@ impl TranscriptionManager {
                     1000.0 * drained as f64 / 16_000.0
                 );
             }
+            // The request URL as sent: model and language ride as query
+            // parameters, so this is the line that shows what was asked for.
             info!(
                 "sttts: remote stream started ({} → {})",
                 cfg.base_url,
-                crate::remote_stream::stream_url(&cfg.base_url)
+                crate::remote_stream::stream_request_url(
+                    &cfg.base_url,
+                    &cfg.model,
+                    cfg.language.as_deref()
+                )
             );
         });
         Ok(())
