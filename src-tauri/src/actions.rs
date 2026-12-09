@@ -13,6 +13,7 @@ use crate::settings::{
     get_settings, AppSettings, ChineseScript, OverlayStyle, APPLE_INTELLIGENCE_PROVIDER_ID,
 };
 use crate::shortcut;
+use crate::stream_final::{stream_final_outcome, StreamFinal};
 use crate::tray::{change_tray_icon, TrayIconState};
 use crate::utils::{
     self, show_processing_overlay, show_recording_overlay, show_transcribing_overlay,
@@ -746,8 +747,8 @@ impl ShortcutAction for TranscribeAction {
                     // bubble; the batch fallback branches must do it below or
                     // the card keeps showing the stale last partial.
                     let mut stream_final_emitted = false;
-                    let transcription_result = match finalized {
-                        Ok(Some(text)) if !text.trim().is_empty() => {
+                    let transcription_result = match stream_final_outcome(finalized) {
+                        StreamFinal::Text(text) => {
                             debug!("sttts: transcription pipeline: post-processing stream final");
                             let processed = tm.post_process(text, language_hint.as_deref());
                             // Partials lag by up to one server chunk, so the
@@ -757,17 +758,10 @@ impl ShortcutAction for TranscribeAction {
                             stream_final_emitted = true;
                             Ok(processed)
                         }
-                        Ok(_) => {
-                            debug!("sttts: transcription pipeline: no stream final — batch on blocking pool");
-                            let tm_batch = Arc::clone(&tm);
-                            tauri::async_runtime::spawn_blocking(move || {
-                                tm_batch.transcribe(samples)
-                            })
-                            .await
-                            .unwrap_or_else(|e| Err(anyhow::anyhow!("batch task panicked: {e}")))
-                        }
-                        Err(e) => {
-                            warn!("remote stream finalize failed (batch fallback): {}", e);
+                        StreamFinal::Batch(reason) => {
+                            warn!(
+                                "sttts: transcription pipeline: {reason} — batch on blocking pool"
+                            );
                             let tm_batch = Arc::clone(&tm);
                             tauri::async_runtime::spawn_blocking(move || {
                                 tm_batch.transcribe(samples)

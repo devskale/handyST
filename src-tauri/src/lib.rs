@@ -27,6 +27,7 @@ mod secure_input;
 mod settings;
 mod shortcut;
 mod signal_handle;
+mod stream_final;
 mod system_languages;
 mod transcription_coordinator;
 mod transcription_hook;
@@ -409,6 +410,7 @@ mod headless_guard_tests {
 /// failure, 2 bad input/usage).
 fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
     use std::time::Instant;
+    use stream_final::{stream_final_outcome, StreamFinal};
 
     let Some(wav) = args.transcribe_file.clone() else {
         return 0;
@@ -455,9 +457,10 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
     let runs = args.repeat.unwrap_or(1).max(1);
     if settings.remote_transcription_enabled {
         let mut times_ms: Vec<u64> = Vec::new();
+        // Which endpoint delivered the text of each run, parallel to
+        // `times_ms`: a fallback run also carries the failed stream attempt.
+        let mut paths: Vec<&'static str> = Vec::new();
         let mut text = String::new();
-        // Which endpoint produced the text of the last run.
-        let mut path = "stream";
         for _ in 0..runs {
             let t = Instant::now();
             match tm.start_stream() {
@@ -472,18 +475,20 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
                     for chunk in samples.chunks(1_600) {
                         tm.stream_router().feed(chunk);
                     }
-                    // A stream that never came up (gateway down/timeout) and a
-                    // stream that fails both go to the batch endpoint for the
-                    // whole file. The failure is real: a gateway can accept the
-                    // socket and still never send a final (uniinfer with a
-                    // batch-only model). The live path falls back the same way.
-                    let final_text = match tm.finalize_stream() {
-                        Ok(final_text) => final_text,
-                        Err(e) => {
-                            eprintln!("warn: stream finalize failed, falling back to batch: {e}");
+                    // A stream that never came up (gateway down/timeout), a
+                    // stream that fails and a stream whose final is empty all
+                    // go to the batch endpoint for the whole file — the same
+                    // rule as the live path (`stream_final`). The failure is
+                    // real: a gateway can accept the socket and still never
+                    // send a final (uniinfer with a batch-only model).
+                    let final_text = match stream_final_outcome(tm.finalize_stream()) {
+                        StreamFinal::Text(text) => Some(text),
+                        StreamFinal::Batch(reason) => {
+                            eprintln!("warn: {reason}, falling back to batch");
                             None
                         }
                     };
+                    paths.push(final_text.as_ref().map_or("batch", |_| "stream"));
                     match final_text {
                         Some(final_text) => {
                             text = tm.post_process(
@@ -492,7 +497,6 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
                             );
                         }
                         None => {
-                            path = "batch";
                             text = match tm.transcribe(samples.clone()) {
                                 Ok(t) => t,
                                 Err(e) => {
@@ -520,7 +524,9 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
             println!(
                 "{}",
                 serde_json::json!({
-                    "path": path,
+                    // The endpoint of the last run; `paths` has every run's.
+                    "path": paths.last().copied().unwrap_or("stream"),
+                    "paths": paths,
                     "audio_secs": audio_secs,
                     "transcribe_ms": times_ms,
                     "best_ms": best_ms,
@@ -530,8 +536,11 @@ fn run_headless_transcription(app: &AppHandle, args: &CliArgs) -> i32 {
             );
         } else {
             println!(
-                "path={path} audio={:.2}s best={}ms rtf={:.2}x",
-                audio_secs, best_ms, rtf,
+                "path={} audio={:.2}s best={}ms rtf={:.2}x",
+                paths.last().copied().unwrap_or("stream"),
+                audio_secs,
+                best_ms,
+                rtf,
             );
             println!("text: {}", text);
         }
